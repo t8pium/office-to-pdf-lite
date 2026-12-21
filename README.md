@@ -1,5 +1,7 @@
 # Office to PDF Lite
 
+[Preview release v0.1.0](https://github.com/t8pium/office-to-pdf-lite/releases/tag/v0.1.0-preview) · [Windows test run](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50811305530)
+
 A small, on-demand Windows launcher that converts a PowerPoint, Word or Excel document into a neighboring PDF with [office2pdf](https://github.com/developer0hye/office2pdf), then opens that PDF in [SumatraPDF](https://www.sumatrapdfreader.org/).
 
 **Open document → convert locally → create PDF → launch reader.** No full Office suite, background watcher, service or scheduled task.
@@ -44,7 +46,7 @@ These precautions cannot guarantee recoverability or fidelity: viewer launch is 
 
 ## Tests and release status
 
-The Windows CI workflow compiles the wrapper and runs synthetic tests using a fake converter and viewer. Those tests check routing, preservation rules, malformed PDF rejection, conflicts, diagnostic handling, and source changes; they do **not** measure office2pdf rendering fidelity or exercise the real Windows Recycle Bin. Before enabling recycling, compare real files with their original Office rendering. No DOCX/XLSX real-engine or complex-presentation fidelity claim is made.
+The Windows CI workflow compiled the v0.1.0 preview wrapper and passed all 13 checks using a fake converter and viewer ([run 50811305530](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50811305530)). The release contains an unsigned wrapper and setup scripts; the conversion engine and viewer must be obtained separately. Those tests check routing, preservation rules, malformed PDF rejection, conflicts, diagnostic handling, and source changes; they do **not** measure office2pdf rendering fidelity or exercise the real Windows Recycle Bin. Before enabling recycling, compare real files with their original Office rendering. No DOCX/XLSX real-engine or complex-presentation fidelity claim is made.
 
 ## License status
 
