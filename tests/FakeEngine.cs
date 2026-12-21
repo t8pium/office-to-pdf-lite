@@ -14,7 +14,8 @@ internal static class FakeEngine
         if (mode == "stderr") Console.Error.WriteLine("diagnostic");
         if (mode == "stdout") Console.WriteLine("warning: unsupported element");
         if (mode == "changed") File.AppendAllText(Environment.GetEnvironmentVariable("OF2PDF_TEST_SOURCE"), "changed");
-        File.WriteAllText(args[2], mode == "bad" ? "not a PDF" : "%PDF-1.4\n" + new string('X', 200) + "\n%%EOF\n", Encoding.ASCII);
+        if (mode == "removed") File.Delete(Environment.GetEnvironmentVariable("OF2PDF_TEST_SOURCE"));
+        File.WriteAllText(args[2], mode == "bad" ? "not a PDF" : "%PDF-1.4\n" + new string('X', 200) + "\n%%EOF\n" + (mode == "trailing" ? "unexpected bytes" : ""), Encoding.ASCII);
         return 0;
     }
 }

@@ -60,11 +60,24 @@ internal static class Tests
                 Run(f, true, mode);
                 Check(File.Exists(f) && !recycled && File.Exists(Path.ChangeExtension(f, ".pdf")), mode + " preserves PPTX");
             }
-            foreach (string mode in new string[] { "fail", "bad" })
+            foreach (string mode in new string[] { "fail", "bad", "trailing" })
             {
                 string f = Source(mode, ".pptx");
                 Check(Throws(f, true, mode) && File.Exists(f) && !recycled && !File.Exists(Path.ChangeExtension(f, ".pdf")), mode + " rejects and preserves source");
             }
+            string removed = Source("removed source", ".pptx");
+            Run(removed, true, "removed");
+            Check(!recycled && File.Exists(Path.ChangeExtension(removed, ".pdf")), "missing original after conversion does not request recycling");
+            string unicode = Source("Unicode \u0645\u062B\u0627\u0644 & spaces", ".PPTX");
+            Run(unicode, false, "");
+            Check(File.Exists(Path.ChangeExtension(unicode, ".pdf")) && !recycled, "Unicode and special-character paths supported");
+            string cloud = Source("cloud", ".pptx");
+            string oldOneDrive = Environment.GetEnvironmentVariable("OneDrive");
+            try {
+                Environment.SetEnvironmentVariable("OneDrive", root);
+                Run(cloud, true, "");
+                Check(File.Exists(cloud) && !recycled && File.Exists(Path.ChangeExtension(cloud, ".pdf")), "known sync root preserves original");
+            } finally { Environment.SetEnvironmentVariable("OneDrive", oldOneDrive); }
             Check(Throws(Source("unsupported", ".txt"), true, ""), "unsupported extension rejected");
             string originalViewer = viewer;
             viewer = Path.Combine(root, "missing-viewer.exe");

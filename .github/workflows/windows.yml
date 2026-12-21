@@ -1,4 +1,4 @@
-name: Windows build and synthetic tests
+name: Windows build, tests and preview
 on:
   push:
   pull_request:
@@ -10,7 +10,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compile and run tests
+      - name: Compile and run synthetic tests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -29,14 +29,61 @@ jobs:
           Copy-Item -Path *.cmd,README.md -Destination dist
           if (Test-Path LICENSE) { Copy-Item LICENSE dist }
           Compress-Archive -Path dist/* -DestinationPath OfficeToPdfLite-Windows.zip
+          $hash = (Get-FileHash OfficeToPdfLite-Windows.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  OfficeToPdfLite-Windows.zip" | Set-Content -Encoding ascii SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: OfficeToPdfLite-Windows
-          path: OfficeToPdfLite-Windows.zip
+          path: |
+            OfficeToPdfLite-Windows.zip
+            SHA256SUMS.txt
+  real-engine:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned upstream Windows engine and verify release digest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = Invoke-RestMethod 'https://api.github.com/repos/developer0hye/office2pdf/releases/tags/v0.12.1'
+          $assets = @($release.assets | Where-Object { $_.name -match 'x86_64.*windows-msvc.*\.zip$' })
+          if ($assets.Count -ne 1) { throw "Expected exactly one Windows x64 MSVC ZIP" }
+          $asset = $assets[0]
+          if ($asset.digest -notmatch '^sha256:[a-fA-F0-9]{64}$') { throw "Upstream SHA256 digest unavailable" }
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile engine.zip
+          $actual = (Get-FileHash engine.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $asset.digest.Substring(7).ToLowerInvariant()) { throw "Engine digest mismatch" }
+          Write-Host "Upstream ZIP verified: $($asset.name) SHA256 $actual"
+          Expand-Archive engine.zip engine
+          $engines = @(Get-ChildItem engine -Recurse -Filter office2pdf.exe)
+          if ($engines.Count -ne 1) { throw "Expected exactly one engine executable" }
+          "OFFICE_ENGINE=$($engines[0].FullName)" >> $env:GITHUB_ENV
+      - name: Generate fixtures and validate real conversion output
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --disable-pip-version-check python-pptx==1.0.2 python-docx==1.2.0 openpyxl==3.1.5 pypdf==6.21.4
+          if ($LASTEXITCODE) { throw "Fixture dependency installation failed" }
+          python tests/fixtures.py generate fixtures
+          if ($LASTEXITCODE) { throw "Fixture generation failed" }
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          New-Item -ItemType Directory -Path build | Out-Null
+          & $csc /nologo "/out:$PWD\build\FakeViewer.exe" "$PWD\tests\FakeViewer.cs"
+          if ($LASTEXITCODE) { throw "Fake viewer compile failed" }
+          & $csc /nologo /main:RealIntegration /reference:System.Windows.Forms.dll /reference:Microsoft.VisualBasic.dll "/out:$PWD\build\Integration.exe" "$PWD\src\OfficeToPdf.cs" "$PWD\tests\RealIntegration.cs"
+          if ($LASTEXITCODE) { throw "Integration harness compile failed" }
+          & ./build/Integration.exe "$env:OFFICE_ENGINE" ./build/FakeViewer.exe ./fixtures
+          if ($LASTEXITCODE) { throw "Real conversion failed" }
+          python tests/fixtures.py verify fixtures
+          if ($LASTEXITCODE) { throw "PDF content validation failed" }
+          Compress-Archive -Path fixtures/* -DestinationPath OfficeToPdfLite-Sample-Documents.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Real-engine-test-documents
+          path: OfficeToPdfLite-Sample-Documents.zip
   preview-release:
-    # Publish the initial preview after successful compilation and testing on main.
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    needs: windows
+    needs: [windows, real-engine]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -44,15 +91,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: OfficeToPdfLite-Windows
-      - name: Publish initial preview release
+      - uses: actions/download-artifact@v4
+        with:
+          name: Real-engine-test-documents
+      - name: Publish validated preview release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view v0.1.0-preview >/dev/null 2>&1; then
+          if gh release view v0.1.1-preview >/dev/null 2>&1; then
             echo "Preview release already exists; leaving it untouched."
             exit 0
           fi
-          gh release create v0.1.0-preview OfficeToPdfLite-Windows.zip \
-            --target "$GITHUB_SHA" --prerelease --title "Office to PDF Lite 0.1.0 preview" \
-            --notes "Windows wrapper built and synthetic tests passed. Supply office2pdf.exe separately. Real document fidelity and Recycle Bin behavior require local validation. Recycling is off by default."
+          sha256sum -c SHA256SUMS.txt
+          gh release create v0.1.1-preview OfficeToPdfLite-Windows.zip SHA256SUMS.txt OfficeToPdfLite-Sample-Documents.zip \
+            --target "$GITHUB_SHA" --prerelease --title "Office to PDF Lite 0.1.1 preview" \
+            --notes "Windows synthetic and real-engine smoke tests passed on generated fixtures. Sample documents and PDFs are attached. Supply office2pdf.exe separately. The wrapper is unsigned; actual Sumatra display, complex-file fidelity and Recycle Bin behavior require local validation. Recycling is off by default."

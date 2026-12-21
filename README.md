@@ -31,7 +31,7 @@ To uninstall, change your default apps in Windows Settings first, then run `Unin
 
 If you explicitly want original PPTX files recycled, run `Enable PPTX recycling.cmd` and confirm. `Disable PPTX recycling.cmd` turns this behavior off.
 
-The wrapper stages a snapshot, checks engine status and PDF signature/end marker, copies the output without overwriting, launches the viewer, and checks for diagnostics and source changes before asking Windows to send an eligible local PPTX to the Recycle Bin. It rejects removable/network drives, reparse points in the source path and known OneDrive roots for automatic recycling.
+The wrapper stages a snapshot, checks engine status and PDF signature/final end marker, verifies the copied PDF hash, copies the output without overwriting, launches the viewer, and checks for diagnostics and source changes before asking Windows to send an eligible local PPTX to the Recycle Bin. It rejects removable/network drives, reparse points in the source path and known OneDrive roots for automatic recycling.
 
 These precautions cannot guarantee recoverability or fidelity: viewer launch is not proof of successful display, a file can change between the final hash check and recycling, not all sync roots can be recognized, and Windows Recycle Bin behavior depends on settings and available space. Do not use automatic recycling for irreplaceable files or shared/cloud folders.
 
@@ -45,6 +45,9 @@ These precautions cannot guarantee recoverability or fidelity: viewer launch is 
 - No resident wrapper after conversion. Actual RAM and conversion times depend on input and both third-party programs; no comparative benchmark is claimed.
 
 ## Tests and release status
+
+The next preview adds stronger PDF-copy verification and additional synthetic safety tests. Its release is gated on real office2pdf v0.12.1 conversions of generated PowerPoint, Word and Excel documents; the tests check original bytes, extracted PDF text and page counts with a fake viewer. A successful smoke test is not a guarantee of layout fidelity or actual Sumatra/Recycle Bin behavior. The preview publishes SHA-256 checksums and sample documents only after both test jobs pass.
+
 
 The Windows CI workflow compiled the v0.1.0 preview wrapper and passed all 13 checks using a fake converter and viewer ([run 50811305530](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50811305530)). The release contains an unsigned wrapper and setup scripts; the conversion engine and viewer must be obtained separately. Those tests check routing, preservation rules, malformed PDF rejection, conflicts, diagnostic handling, and source changes; they do **not** measure office2pdf rendering fidelity or exercise the real Windows Recycle Bin. Before enabling recycling, compare real files with their original Office rendering. No DOCX/XLSX real-engine or complex-presentation fidelity claim is made.
 

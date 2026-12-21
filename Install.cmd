@@ -27,7 +27,12 @@ if exist "%~dp0OfficeToPdf.exe" (
 for %%F in (office2pdf.exe "Enable PPTX recycling.cmd" "Disable PPTX recycling.cmd" Uninstall.cmd README.md) do (
  copy /Y "%~dp0%%~F" "%STAGE%\%%~F" >nul || goto fail
 )
+if exist "%~dp0LICENSE" (
+ copy /Y "%~dp0LICENSE" "%STAGE%\LICENSE" >nul || goto fail
+)
+if exist "%DEST%" goto fail
 move "%STAGE%" "%DEST%" >nul || goto fail
+if not exist "%DEST%\OfficeToPdf.exe" goto fail
 echo Installed at "%DEST%\OfficeToPdf.exe".
 echo Test disposable files using Open with before setting defaults.
 echo Automatic recycling is OFF. Word and Excel originals are always kept.

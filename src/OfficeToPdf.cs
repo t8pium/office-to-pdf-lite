@@ -128,7 +128,8 @@ internal static class Converter
             // Staging in the destination directory permits an atomic, non-overwriting move.
             partial = Path.Combine(parent, ".office-to-pdf-" + Guid.NewGuid().ToString("N") + ".tmp");
             File.Copy(output, partial, false);
-            if (!ValidPdf(partial)) throw new IOException("PDF copy failed. Original kept.");
+            if (!ValidPdf(partial) || !SameHash(partial, HashFile(output)))
+                throw new IOException("PDF copy failed verification. Original kept.");
             File.Move(partial, pdf);
             partial = null;
 
@@ -143,10 +144,10 @@ internal static class Converter
             if (ext != ".pptx" || !recyclePptx) return null;
             if (!String.IsNullOrWhiteSpace(stderr) || HasWarning(stdout))
                 return "PDF opened, but conversion produced diagnostics. Original kept.\n" + stderr;
+            if (!File.Exists(source) || !SameHash(source, originalHash))
+                return "PDF opened. Original disappeared or changed; no recycling requested.";
             if (!SafeRecyclePath(source))
                 return "PDF opened. Original kept because the path is not eligible for automatic recycling.";
-            if (!SameHash(source, originalHash))
-                return "PDF opened. Original changed during conversion and was kept.";
 
             try { recycle(source); }
             catch (Exception e) { return "PDF opened, but recycling failed: " + e.Message; }
@@ -229,16 +230,19 @@ internal static class Converter
         return true;
     }
 
-    private static bool SameHash(string source, byte[] expected)
+    private static byte[] HashFile(string source)
     {
         using (FileStream stream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
         using (SHA256 sha = SHA256.Create())
-        {
-            byte[] actual = sha.ComputeHash(stream);
-            if (actual.Length != expected.Length) return false;
-            for (int i = 0; i < actual.Length; i++) if (actual[i] != expected[i]) return false;
-            return true;
-        }
+            return sha.ComputeHash(stream);
+    }
+
+    private static bool SameHash(string source, byte[] expected)
+    {
+        byte[] actual = HashFile(source);
+        if (actual.Length != expected.Length) return false;
+        for (int i = 0; i < actual.Length; i++) if (actual[i] != expected[i]) return false;
+        return true;
     }
 
     // These are plausibility checks, not a PDF parser or a visual fidelity guarantee.
@@ -259,7 +263,7 @@ internal static class Converter
                 if (n == 0) break;
                 pos += n;
             }
-            return Encoding.ASCII.GetString(tail, 0, pos).Contains("%%EOF");
+            return Encoding.ASCII.GetString(tail, 0, pos).TrimEnd(' ' , '\r', '\n', '\t', '\f', '\0').EndsWith("%%EOF", StringComparison.Ordinal);
         }
     }
 
