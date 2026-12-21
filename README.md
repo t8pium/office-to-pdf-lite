@@ -1,6 +1,6 @@
 # Office to PDF Lite
 
-[Preview release v0.1.0](https://github.com/t8pium/office-to-pdf-lite/releases/tag/v0.1.0-preview) · [Windows test run](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50811305530)
+[Preview v0.1.1](https://github.com/t8pium/office-to-pdf-lite/releases/tag/v0.1.1-preview) · [Windows ZIP](https://github.com/t8pium/office-to-pdf-lite/releases/download/v0.1.1-preview/OfficeToPdfLite-Windows.zip) · [SHA-256](https://github.com/t8pium/office-to-pdf-lite/releases/download/v0.1.1-preview/SHA256SUMS.txt) · [Test samples](https://github.com/t8pium/office-to-pdf-lite/releases/download/v0.1.1-preview/OfficeToPdfLite-Sample-Documents.zip) · [CI](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50812924233)
 
 A small, on-demand Windows launcher that converts a PowerPoint, Word or Excel document into a neighboring PDF with [office2pdf](https://github.com/developer0hye/office2pdf), then opens that PDF in [SumatraPDF](https://www.sumatrapdfreader.org/).
 
@@ -11,13 +11,15 @@ The original PPTX-only predecessor was developed for TOPIUM's own low-resource W
 ## Install (Windows 11 x64)
 
 1. Install [SumatraPDF](https://www.sumatrapdfreader.org/download-free-pdf-viewer).
-2. Download the Windows x86-64 MSVC package of [office2pdf v0.12.1](https://github.com/developer0hye/office2pdf/releases/tag/v0.12.1); extract the official `office2pdf.exe` beside `Install.cmd` in this repository's extracted source or release package. The engine and viewer are not bundled here.
+2. Download the [official Windows x86-64 MSVC ZIP of office2pdf v0.12.1](https://github.com/developer0hye/office2pdf/releases/download/v0.12.1/office2pdf-v0.12.1-x86_64-pc-windows-msvc.zip); extract the official `office2pdf.exe` beside `Install.cmd` in this repository's extracted source or release package. The engine and viewer are not bundled here.
 3. Run `Install.cmd`. It installs into `%LOCALAPPDATA%\OfficeToPdfLite` without administrator privileges. Source installs compile using Windows' .NET Framework C# compiler; release packages may contain the compiled wrapper.
 4. Test **disposable** .pptx, .docx and .xlsx copies with File Explorer → Open with → Choose another app → select `OfficeToPdf.exe` in the installation folder → Just once.
 5. If the PDF is correct for your files, optionally repeat and select Always for each extension separately. Windows controls file associations; the installer does not modify them.
 6. For a portable/custom Sumatra install, put its absolute executable path in a plain text file named `sumatra-path.txt` inside the installation folder.
 
 To uninstall, change your default apps in Windows Settings first, then run `Uninstall.cmd` from the installation folder. To update, uninstall this version and install the replacement; recycling is disabled after a fresh install.
+
+To verify downloaded archives in PowerShell, use `Get-FileHash .\OfficeToPdfLite-Windows.zip -Algorithm SHA256` and compare with the release's SHA256SUMS.txt. The engine ZIP digest verified during CI was `244651536d53b14778ff6886517413456faafd658faead9cc968f43fc6cb08b1`.
 
 ## What happens to the original?
 
@@ -46,10 +48,9 @@ These precautions cannot guarantee recoverability or fidelity: viewer launch is 
 
 ## Tests and release status
 
-The next preview adds stronger PDF-copy verification and additional synthetic safety tests. Its release is gated on real office2pdf v0.12.1 conversions of generated PowerPoint, Word and Excel documents; the tests check original bytes, extracted PDF text and page counts with a fake viewer. A successful smoke test is not a guarantee of layout fidelity or actual Sumatra/Recycle Bin behavior. The preview publishes SHA-256 checksums and sample documents only after both test jobs pass.
+The v0.1.1 preview passed **17 synthetic checks** and **3 real-engine conversions** on a Windows runner ([run 50812924233](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50812924233)). The real-engine job fetched the official v0.12.1 ZIP and verified its release SHA-256 digest. It converted generated PowerPoint (including a hidden slide), Word (including a table), and Excel (with a hidden sheet omitted) fixtures. Each original was preserved byte-for-byte, and PDF page counts and expected text passed. Sample originals and PDFs are attached to the release for inspection.
 
-
-The Windows CI workflow compiled the v0.1.0 preview wrapper and passed all 13 checks using a fake converter and viewer ([run 50811305530](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50811305530)). The release contains an unsigned wrapper and setup scripts; the conversion engine and viewer must be obtained separately. Those tests check routing, preservation rules, malformed PDF rejection, conflicts, diagnostic handling, and source changes; they do **not** measure office2pdf rendering fidelity or exercise the real Windows Recycle Bin. Before enabling recycling, compare real files with their original Office rendering. No DOCX/XLSX real-engine or complex-presentation fidelity claim is made.
+The checks use a fake viewer; actual SumatraPDF display, complex formatting, real Recycle Bin behavior, and comparison against Microsoft Office have not been validated for the expanded preview. The release executable is unsigned; the conversion engine and viewer must be installed separately. The older [v0.1.0 test run](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50811305530) passed 13 synthetic checks. No comparative performance benchmark is claimed.
 
 ## License status
 
