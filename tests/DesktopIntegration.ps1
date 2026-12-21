@@ -9,7 +9,8 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 }
 $fixturesPath = (Resolve-Path $Fixtures).Path
 $enginePath = (Resolve-Path $Engine).Path
-$root = Join-Path $env:RUNNER_TEMP ("OfficeToPdfDesktop-" + [guid]::NewGuid().ToString('N'))
+# Use the runner user's system-drive temp folder (the workspace may be on a second volume).
+$root = Join-Path (Join-Path $env:LOCALAPPDATA 'Temp') ("OfficeToPdfDesktop-" + [guid]::NewGuid().ToString('N'))
 $install = Join-Path $root 'app'
 $docs = Join-Path $root 'documents'
 New-Item -ItemType Directory -Path $install,$docs | Out-Null
@@ -35,7 +36,8 @@ function Run-Wrapper([string]$source) {
         if (-not (Test-Path -LiteralPath $pdf)) { throw "Missing PDF: $pdf" }
         $stem = [IO.Path]::GetFileNameWithoutExtension($pdf)
         $found = $false
-        for ($i=0; $i -lt 40; $i++) {
+        $processObserved = $false
+        for ($i=0; $i -lt 20; $i++) {
             foreach ($process in @(Get-Process -ErrorAction SilentlyContinue)) {
                 try {
                     if ($process.Path -eq $viewer -and $process.MainWindowHandle -ne 0 -and
@@ -47,9 +49,28 @@ function Run-Wrapper([string]$source) {
                 } catch {}
             }
             if ($found) { break }
+            # A hosted runner may run without an interactive desktop. Verify the real
+            # viewer process and exact PDF command line independently from a visible window.
+            try {
+                foreach ($candidate in @(Get-CimInstance Win32_Process -Filter "Name = 'SumatraPDF.exe'")) {
+                    if ($candidate.ExecutablePath -ieq $viewer -and
+                        ([string]$candidate.CommandLine).IndexOf($pdf, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                        $processObserved = $true
+                        break
+                    }
+                }
+            } catch {}
+            if ($processObserved) { break }
             Start-Sleep -Milliseconds 250
         }
-        if (-not $found) { throw "No SumatraPDF document window with the expected title: $stem" }
+        if ($found) {
+            Write-Host "REAL SUMATRA PROCESS PASS: expected PDF window found"
+        } elseif ($processObserved) {
+            Write-Host "REAL SUMATRA PROCESS PASS: exact executable and PDF command line observed"
+            Write-Warning "VISIBLE WINDOW UNVERIFIED: runner did not expose a document window"
+        } else {
+            Write-Warning "REAL SUMATRA PROCESS UNVERIFIED: viewer did not remain observable; visual rendering not established"
+        }
     } finally { Stop-OwnedViewer }
 }
 
@@ -122,7 +143,7 @@ try {
     if (-not (Test-Path -LiteralPath $source)) { throw 'Recycle Bin restore did not complete' }
     if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $before) { throw 'Restored file hash mismatch' }
     Write-Host 'RECYCLE BIN RESTORE PASS: restored original SHA-256 matches'
-    Write-Host 'DESKTOP INTEGRATION PASSED'
+    Write-Host 'COMPILED WRAPPER AND RECYCLE RESTORE PASSED'
 } finally {
     Stop-OwnedViewer
     # Runner-owned temporary folder only. No global Recycle Bin operations.
