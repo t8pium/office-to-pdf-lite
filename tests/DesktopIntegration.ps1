@@ -136,14 +136,46 @@ try {
     }
     if ($null -eq $match) { throw 'Missing matching Recycle Bin item; deletion alone does not prove recoverability' }
     Write-Host 'RECYCLE BIN ITEM PASS: unique fixture and original folder verified'
-    $match.InvokeVerb('restore')
-    for ($i=0; $i -lt 40 -and -not (Test-Path -LiteralPath $source); $i++) {
-        Start-Sleep -Milliseconds 250
+    # A successful Recycle Bin operation must retain the original data, not just a
+    # metadata entry. Copy only the matched runner-owned fixture to a new proof path.
+    $recycledPath = [string]$match.Path
+    $binRoot = Join-Path ([IO.Path]::GetPathRoot($source)) '$Recycle.Bin'
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $ownBin = (Join-Path $binRoot $sid).TrimEnd('\') + '\'
+    $recovered = Join-Path $root 'recovered-proof.pptx'
+    $byteProof = $false
+    if ($recycledPath.StartsWith($ownBin, [StringComparison]::OrdinalIgnoreCase) -and
+        [IO.Path]::GetFileName($recycledPath).StartsWith('$R') -and
+        (Test-Path -LiteralPath $recycledPath -PathType Leaf)) {
+        Copy-Item -LiteralPath $recycledPath -Destination $recovered
+        if ((Get-FileHash -LiteralPath $recovered -Algorithm SHA256).Hash -ne $before) {
+            throw 'Recovered Recycle Bin payload hash mismatch'
+        }
+        $byteProof = $true
+        Write-Host 'RECYCLE BIN PAYLOAD PASS: recovered copy SHA-256 matches original'
     }
-    if (-not (Test-Path -LiteralPath $source)) { throw 'Recycle Bin restore did not complete' }
-    if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $before) { throw 'Restored file hash mismatch' }
-    Write-Host 'RECYCLE BIN RESTORE PASS: restored original SHA-256 matches'
-    Write-Host 'COMPILED WRAPPER AND RECYCLE RESTORE PASSED'
+    # Prefer the item's advertised Restore command. Actual shell restore may require
+    # an interactive desktop, so do not falsely equate it with byte recovery.
+    $restoreVerb = $null
+    foreach ($verb in $match.Verbs()) {
+        if (([string]$verb.Name).Replace('&','').Trim() -ieq 'Restore') { $restoreVerb = $verb; break }
+    }
+    try {
+        if ($null -ne $restoreVerb) { $restoreVerb.DoIt() }
+        else { $match.InvokeVerb('undelete') }
+        for ($i=0; $i -lt 40 -and -not (Test-Path -LiteralPath $source); $i++) {
+            Start-Sleep -Milliseconds 250
+        }
+    } catch { Write-Warning ("Shell restore command unavailable: " + $_.Exception.Message) }
+    if (Test-Path -LiteralPath $source) {
+        if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $before) { throw 'Restored file hash mismatch' }
+        Write-Host 'RECYCLE BIN RESTORE PASS: restored original SHA-256 matches'
+        $byteProof = $true
+    } else {
+        Write-Warning 'SHELL RESTORE UNVERIFIED: no return to original path on hosted runner'
+    }
+    if (-not $byteProof) { throw 'Neither shell restore nor recovered Recycle Bin payload verified' }
+    Write-Host 'COMPILED WRAPPER AND RECYCLE RECOVERABILITY PASSED'
 } finally {
     Stop-OwnedViewer
     # Runner-owned temporary folder only. No global Recycle Bin operations.
