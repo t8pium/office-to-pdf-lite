@@ -1,0 +1,6 @@
+/dist/
+/build/
+*.exe
+*.zip
+*.enabled
+sumatra-path.txt

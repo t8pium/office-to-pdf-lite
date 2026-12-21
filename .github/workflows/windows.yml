@@ -1,0 +1,58 @@
+name: Windows build and synthetic tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          New-Item -ItemType Directory -Path build,dist | Out-Null
+          & $csc /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll /reference:Microsoft.VisualBasic.dll /out:dist/OfficeToPdf.exe src/OfficeToPdf.cs
+          if ($LASTEXITCODE) { throw "Wrapper compile failed" }
+          & $csc /nologo /out:build/FakeEngine.exe tests/FakeEngine.cs
+          if ($LASTEXITCODE) { throw "Fake engine compile failed" }
+          & $csc /nologo /out:build/FakeViewer.exe tests/FakeViewer.cs
+          if ($LASTEXITCODE) { throw "Fake viewer compile failed" }
+          & $csc /nologo /main:Tests /reference:System.Windows.Forms.dll /reference:Microsoft.VisualBasic.dll /out:build/Tests.exe src/OfficeToPdf.cs tests/Tests.cs
+          if ($LASTEXITCODE) { throw "Test harness compile failed" }
+          & ./build/Tests.exe ./build/FakeEngine.exe ./build/FakeViewer.exe
+          if ($LASTEXITCODE) { throw "Tests failed" }
+          Copy-Item -Path *.cmd,README.md -Destination dist
+          if (Test-Path LICENSE) { Copy-Item LICENSE dist }
+          Compress-Archive -Path dist/* -DestinationPath OfficeToPdfLite-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OfficeToPdfLite-Windows
+          path: OfficeToPdfLite-Windows.zip
+  preview-release:
+    # Publish the initial preview after successful compilation and testing on main.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OfficeToPdfLite-Windows
+      - name: Publish initial preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v0.1.0-preview >/dev/null 2>&1; then
+            echo "Preview release already exists; leaving it untouched."
+            exit 0
+          fi
+          gh release create v0.1.0-preview OfficeToPdfLite-Windows.zip \
+            --target "$GITHUB_SHA" --prerelease --title "Office to PDF Lite 0.1.0 preview" \
+            --notes "Windows wrapper built and synthetic tests passed. Supply office2pdf.exe separately. Real document fidelity and Recycle Bin behavior require local validation. Recycling is off by default."

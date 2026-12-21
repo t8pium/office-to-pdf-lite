@@ -46,6 +46,10 @@ These precautions cannot guarantee recoverability or fidelity: viewer launch is 
 
 The Windows CI workflow compiles the wrapper and runs synthetic tests using a fake converter and viewer. Those tests check routing, preservation rules, malformed PDF rejection, conflicts, diagnostic handling, and source changes; they do **not** measure office2pdf rendering fidelity or exercise the real Windows Recycle Bin. Before enabling recycling, compare real files with their original Office rendering. No DOCX/XLSX real-engine or complex-presentation fidelity claim is made.
 
+## License status
+
+The wrapper source is currently published for inspection; an explicit reuse license has not yet been selected. Third-party dependencies retain their own licenses.
+
 ## Third-party software
 
 This repository contains the wrapper, setup scripts, and synthetic test code only. It does not contain third-party executables, fonts or Office content. office2pdf and SumatraPDF are independent projects with their own licenses and notices. Obtain them directly from their official sources and read their respective terms. This is an independent project and is not affiliated with either developer.
