@@ -16,13 +16,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           New-Item -ItemType Directory -Path build,dist | Out-Null
-          & $csc /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll /reference:Microsoft.VisualBasic.dll /out:dist/OfficeToPdf.exe src/OfficeToPdf.cs
+          & $csc /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll /reference:Microsoft.VisualBasic.dll "/out:$PWD\dist\OfficeToPdf.exe" "$PWD\src\OfficeToPdf.cs"
           if ($LASTEXITCODE) { throw "Wrapper compile failed" }
-          & $csc /nologo /out:build/FakeEngine.exe tests/FakeEngine.cs
+          & $csc /nologo "/out:$PWD\build\FakeEngine.exe" "$PWD\tests\FakeEngine.cs"
           if ($LASTEXITCODE) { throw "Fake engine compile failed" }
-          & $csc /nologo /out:build/FakeViewer.exe tests/FakeViewer.cs
+          & $csc /nologo "/out:$PWD\build\FakeViewer.exe" "$PWD\tests\FakeViewer.cs"
           if ($LASTEXITCODE) { throw "Fake viewer compile failed" }
-          & $csc /nologo /main:Tests /reference:System.Windows.Forms.dll /reference:Microsoft.VisualBasic.dll /out:build/Tests.exe src/OfficeToPdf.cs tests/Tests.cs
+          & $csc /nologo /main:Tests /reference:System.Windows.Forms.dll /reference:Microsoft.VisualBasic.dll "/out:$PWD\build\Tests.exe" "$PWD\src\OfficeToPdf.cs" "$PWD\tests\Tests.cs"
           if ($LASTEXITCODE) { throw "Test harness compile failed" }
           & ./build/Tests.exe ./build/FakeEngine.exe ./build/FakeViewer.exe
           if ($LASTEXITCODE) { throw "Tests failed" }
