@@ -77,6 +77,10 @@ jobs:
           python tests/fixtures.py verify fixtures
           if ($LASTEXITCODE) { throw "PDF content validation failed" }
           Compress-Archive -Path fixtures/* -DestinationPath OfficeToPdfLite-Sample-Documents.zip
+      - name: Test compiled wrapper with real SumatraPDF and Recycle Bin
+        shell: pwsh
+        run: |
+          & ./tests/DesktopIntegration.ps1 -Engine "$env:OFFICE_ENGINE" -Fixtures ./fixtures
       - uses: actions/upload-artifact@v4
         with:
           name: Real-engine-test-documents
@@ -99,11 +103,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view v0.1.1-preview >/dev/null 2>&1; then
+          if gh release view v0.1.2-preview >/dev/null 2>&1; then
             echo "Preview release already exists; leaving it untouched."
             exit 0
           fi
           sha256sum -c SHA256SUMS.txt
-          gh release create v0.1.1-preview OfficeToPdfLite-Windows.zip SHA256SUMS.txt OfficeToPdfLite-Sample-Documents.zip \
-            --target "$GITHUB_SHA" --prerelease --title "Office to PDF Lite 0.1.1 preview" \
-            --notes "Windows synthetic and real-engine smoke tests passed on generated fixtures. Sample documents and PDFs are attached. Supply office2pdf.exe separately. The wrapper is unsigned; actual Sumatra display, complex-file fidelity and Recycle Bin behavior require local validation. Recycling is off by default."
+          gh release create v0.1.2-preview OfficeToPdfLite-Windows.zip SHA256SUMS.txt OfficeToPdfLite-Sample-Documents.zip \
+            --target "$GITHUB_SHA" --prerelease --title "Office to PDF Lite 0.1.2 preview" \
+            --notes "MIT-licensed wrapper. Windows synthetic, real-engine and desktop integration tests passed on generated disposable fixtures, including real SumatraPDF document windows and a Recycle Bin restore with matching SHA-256. Sample documents and PDFs are attached. Supply office2pdf.exe separately. The wrapper remains unsigned; complex-file fidelity and behavior on your own PC require local validation. Recycling is off by default."

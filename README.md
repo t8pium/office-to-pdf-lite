@@ -50,11 +50,11 @@ These precautions cannot guarantee recoverability or fidelity: viewer launch is 
 
 The v0.1.1 preview passed **17 synthetic checks** and **3 real-engine conversions** on a Windows runner ([run 50812924233](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50812924233)). The real-engine job fetched the official v0.12.1 ZIP and verified its release SHA-256 digest. It converted generated PowerPoint (including a hidden slide), Word (including a table), and Excel (with a hidden sheet omitted) fixtures. Each original was preserved byte-for-byte, and PDF page counts and expected text passed. Sample originals and PDFs are attached to the release for inspection.
 
-The checks use a fake viewer; actual SumatraPDF display, complex formatting, real Recycle Bin behavior, and comparison against Microsoft Office have not been validated for the expanded preview. The release executable is unsigned; the conversion engine and viewer must be installed separately. The older [v0.1.0 test run](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50811305530) passed 13 synthetic checks. No comparative performance benchmark is claimed.
+The v0.1.1 checks use a fake viewer. A separate desktop integration test in the next preview exercises the compiled wrapper, the real portable SumatraPDF viewer, and the Windows Recycle Bin using exclusively generated disposable documents. Until the test results are published, actual Sumatra display and Recycle Bin behavior are unverified. Complex formatting and comparison against Microsoft Office remain outside the smoke tests. The release executable is unsigned; the conversion engine and viewer must be installed separately. The older [v0.1.0 test run](https://github.com/t8pium/office-to-pdf-lite/actions/runs/50811305530) passed 13 synthetic checks. No comparative performance benchmark is claimed.
 
-## License status
+## License
 
-The wrapper source is currently published for inspection; an explicit reuse license has not yet been selected. Third-party dependencies retain their own licenses.
+The TOPIUM wrapper, setup scripts and tests are licensed under the [MIT License](LICENSE). Third-party dependencies retain their own licenses and are not bundled.
 
 ## Third-party software
 
